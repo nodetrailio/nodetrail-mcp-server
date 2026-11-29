@@ -260,7 +260,10 @@ async function handleRpc(message, apiBase, fetchImpl) {
 }
 
 export function createMcpServer({ apiBase = DEFAULT_API_BASE, fetchImpl = fetch, mcpPaths = DEFAULT_MCP_PATHS } = {}) {
-  const base = String(apiBase).replace(/\/+$/, '');
+  let base = String(apiBase);
+  while (base.endsWith('/')) {
+    base = base.slice(0, -1);
+  }
   const allowedPaths = new Set(mcpPaths);
   return createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
