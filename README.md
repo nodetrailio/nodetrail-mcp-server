@@ -1,5 +1,10 @@
 # Nodetrail MCP server
 
+[![Tests](https://github.com/nodetrailio/nodetrail-mcp-server/actions/workflows/test.yml/badge.svg)](https://github.com/nodetrailio/nodetrail-mcp-server/actions/workflows/test.yml)
+[![CodeQL](https://github.com/nodetrailio/nodetrail-mcp-server/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/nodetrailio/nodetrail-mcp-server/actions/workflows/github-code-scanning/codeql)
+
+Open source. Scanned by GitHub CodeQL, Dependabot and secret scanning.
+
 A public Model Context Protocol (MCP) server that wraps the live Nodetrail
 x402 pay-per-scan API, so an AI agent can run a Nodetrail read as one tool
 call and pay per call with its own x402 client.
