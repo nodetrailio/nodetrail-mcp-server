@@ -1,0 +1,1 @@
+{"description":"Keyless MCP server wrapping the Nodetrail x402 pay-per-scan API. Holds no keys and no funds; the caller's own x402 client pays per call.","engines":{"node":">=18"},"main":"server.mjs","name":"nodetrail-mcp-server","private":true,"scripts":{"start":"node server.mjs","test":"node --test"},"type":"module","version":"1.0.0"}
