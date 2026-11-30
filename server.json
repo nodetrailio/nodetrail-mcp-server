@@ -1,7 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "description": "Pay-per-call on-chain token and wallet facts for agents. x402 USDC scans on 62 chains.",
   "name": "io.github.nodetrailio/nodetrail",
+  "version": "1.0.1",
+  "description": "Pay-per-call on-chain contract and wallet facts for agents. x402 from $0.01. 62 chains.",
+  "websiteUrl": "https://nodetrail.io",
   "remotes": [
     {
       "type": "streamable-http",
@@ -11,6 +13,20 @@
   "repository": {
     "source": "github",
     "url": "https://github.com/nodetrailio/nodetrail-mcp-server"
-  },
-  "version": "1.0.0"
+  }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
