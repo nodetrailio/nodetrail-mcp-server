@@ -92,7 +92,7 @@ test('ping returns an empty result', async () => {
   assert.deepEqual(body.result, {});
 });
 
-test('tools/list returns all 7 tools', async () => {
+test('tools/list returns all 8 tools', async () => {
   const { body } = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
   const names = body.result.tools.map((t) => t.name).sort();
   assert.deepEqual(names, TOOLS.map((t) => t.name).sort());
@@ -104,7 +104,8 @@ test('tools/list returns all 7 tools', async () => {
     'nodetrail_scan_token',
     'nodetrail_scan_trio',
     'nodetrail_scan_wallet',
-  ]);
+    'build_payee_check_request',
+  ].sort());
   for (const tool of body.result.tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.ok(tool.description.length > 0);
@@ -206,4 +207,111 @@ test('a body larger than MAX_BODY_BYTES is rejected with 413', async () => {
   assert.equal(res.status, 413);
   const body = await res.json();
   assert.equal(body.error, 'payload_too_large');
+});
+
+// ---- build_payee_check_request (free, local) ------------------------------
+async function payeeCall(args) {
+  const { body } = await rpc({
+    jsonrpc: '2.0',
+    id: 20,
+    method: 'tools/call',
+    params: { name: 'build_payee_check_request', arguments: args },
+  });
+  return body.result;
+}
+
+const SOL_PAYEE = 'CebN5WGQ4jvEPvsVU4EoHEpgzq1VV7AbicfhtW4xC9iM';
+const EVM_PAYEE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+
+test('build_payee_check_request is listed with the live description and input schema', async () => {
+  const { body } = await rpc({ jsonrpc: '2.0', id: 21, method: 'tools/list' });
+  const tool = body.result.tools.find((t) => t.name === 'build_payee_check_request');
+  assert.ok(tool, 'build_payee_check_request is listed');
+  assert.match(tool.description, /^Free\. Checks a Payee Check request without reading any chain or paying/);
+  assert.match(tool.description, /\$0\.02, or \$0\.03 with a token/);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties), ['address', 'chain', 'expected', 'token']);
+  assert.deepEqual(tool.inputSchema.required, ['address']);
+  assert.equal(tool.inputSchema.additionalProperties, false);
+});
+
+test('build_payee_check_request builds a Solana Payee Check URL for $0.02 without calling upstream', async () => {
+  const before = stubSeen.length;
+  const result = await payeeCall({ address: SOL_PAYEE });
+  assert.equal(stubSeen.length, before, 'no upstream request');
+  assert.equal(result.isError, false);
+  assert.equal(result.structuredContent, undefined);
+  assert.deepEqual(JSON.parse(result.content[0].text), {
+    valid: true,
+    chain: 'solana',
+    family: 'solana',
+    expected_given: false,
+    token_attached: false,
+    price_usd: '0.02',
+    method: 'GET',
+    url: `https://nodetrail.io/api/x402/v1/payee-check?address=${SOL_PAYEE}`,
+    next: 'Call that URL with an x402 client. The first response is a 402 quote; sign it and repeat the call with PAYMENT-SIGNATURE.',
+  });
+});
+
+test('build_payee_check_request prices a request with a token at $0.03 and keeps expected', async () => {
+  const result = await payeeCall({
+    address: EVM_PAYEE,
+    chain: 'base',
+    expected: 'x',
+    token: EVM_PAYEE.toLowerCase(),
+  });
+  const built = JSON.parse(result.content[0].text);
+  assert.equal(built.valid, true);
+  assert.equal(built.chain, 'base');
+  assert.equal(built.family, 'evm');
+  assert.equal(built.expected_given, true);
+  assert.equal(built.token_attached, true);
+  assert.equal(built.price_usd, '0.03');
+  assert.equal(
+    built.url,
+    `https://nodetrail.io/api/x402/v1/payee-check?address=${EVM_PAYEE}&chain=base&expected=x&token=${EVM_PAYEE.toLowerCase()}`,
+  );
+});
+
+test('build_payee_check_request reports invalid addresses, unsupported chains and payee-unsupported chains', async () => {
+  const bad = JSON.parse((await payeeCall({ address: 'not-an-address' })).content[0].text);
+  assert.deepEqual(bad, {
+    valid: false,
+    code: 'bad_address',
+    message: 'That is not a valid Solana address.',
+    note: 'Nothing was read and nothing was charged.',
+  });
+
+  const mismatch = JSON.parse((await payeeCall({ address: SOL_PAYEE, token: EVM_PAYEE })).content[0].text);
+  assert.equal(mismatch.code, 'bad_address');
+  assert.equal(mismatch.message, 'Token part: That is not a valid Solana address.');
+
+  const unknown = JSON.parse((await payeeCall({ address: EVM_PAYEE, chain: 'nope' })).content[0].text);
+  assert.equal(unknown.code, 'unsupported_chain');
+  assert.match(unknown.message, /"nope" is not offered\.$/);
+
+  const tron = JSON.parse(
+    (await payeeCall({ address: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', chain: 'tron' })).content[0].text,
+  );
+  assert.equal(tron.code, 'payee_chain_unsupported');
+  assert.equal(tron.message, 'Payee checks read Solana and 0x (EVM) chains in this build.');
+});
+
+test('build_payee_check_request resolves chain aliases and chain ids', async () => {
+  const bsc = JSON.parse((await payeeCall({ address: EVM_PAYEE, chain: 'bsc' })).content[0].text);
+  assert.equal(bsc.chain, 'bnb');
+  assert.match(bsc.url, /&chain=bsc$/);
+  const id = JSON.parse((await payeeCall({ address: EVM_PAYEE, chain: 8453 })).content[0].text);
+  assert.equal(id.chain, 'base');
+  const eip = JSON.parse((await payeeCall({ address: EVM_PAYEE, chain: 'eip155:1' })).content[0].text);
+  assert.equal(eip.chain, 'ethereum');
+});
+
+test('build_payee_check_request without an address returns a tool error', async () => {
+  const missing = await payeeCall({});
+  assert.equal(missing.isError, true);
+  assert.equal(missing.content[0].text, 'Missing required argument: address');
+  const blank = await payeeCall({ address: '   ' });
+  assert.equal(blank.isError, true);
+  assert.equal(blank.content[0].text, 'address is required.');
 });
