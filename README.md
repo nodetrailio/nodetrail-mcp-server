@@ -43,6 +43,15 @@ charge (the API answers with `Idempotent-Replay: true`).
 | `nodetrail_scan_trio` | `GET /api/x402/v1/scan/trio` | $0.05 |
 | `nodetrail_launch_block` | `GET /api/x402/v1/launch-block` | $0.02 |
 | `nodetrail_fee_trail` | `GET /api/x402/v1/fee-trail` | $0.05 |
+| `build_payee_check_request` | none (local; builds the URL for `GET /api/x402/v1/payee-check`) | Free |
+
+`build_payee_check_request` is free. It checks a Payee Check request
+without reading any chain or paying: whether the receiving address (and the
+optional expected address and token) are valid, which chain would be read,
+the price ($0.02, or $0.03 with a token), and the exact URL to call with an
+x402 client. The paid check (`GET /api/x402/v1/payee-check`) returns facts
+about the receiving address and a character-by-character comparison with the
+expected address; never a verdict.
 
 Payment rails quoted by the API (the payer picks one): USDC on Base
 (eip155:8453), Solana, Polygon (eip155:137), Arbitrum One (eip155:42161),
@@ -76,7 +85,7 @@ node --test
 The tests start the server on an ephemeral port with the upstream pointed
 at a local stub (the same override the `NODETRAIL_API_BASE` environment
 variable provides) and cover: the initialize handshake, `tools/list`
-returning all 7 tools, the free info tool proxying, a paid tool surfacing
+returning all 8 tools, the free info tool proxying, a paid tool surfacing
 the 402 quote when unpaid, and a paid tool forwarding the PAYMENT-SIGNATURE
 header when `paymentSignature` is given.
 
