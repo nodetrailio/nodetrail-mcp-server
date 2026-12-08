@@ -18,6 +18,8 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
+import { buildPayeeCheckRequest } from './lib/payee-check-request.mjs';
+
 export const PROTOCOL_VERSION = '2025-03-26';
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'];
 export const SERVER_INFO = { name: 'nodetrail', version: '1.0.0' };
@@ -154,6 +156,34 @@ export const TOOLS = [
     route: '/api/x402/v1/fee-trail',
     queryArgs: ['coin', 'wallet', 'claims_limit'],
   },
+  {
+    name: 'build_payee_check_request',
+    description:
+      'Free. Checks a Payee Check request without reading any chain or paying: whether the receiving address (and the optional expected address and token) are valid, which chain would be read, the price ($0.02, or $0.03 with a token), and the exact URL to call with an x402 client. The paid check (GET /api/x402/v1/payee-check) returns facts about the receiving address and a character-by-character comparison with the expected address; never a verdict.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        address: { type: 'string', description: 'The receiving address you are about to pay.' },
+        chain: {
+          type: 'string',
+          description: 'Chain key: solana or a 0x chain key. Optional for 0x (Base) and base58 (Solana) addresses.',
+        },
+        expected: {
+          type: 'string',
+          description:
+            "Optional: the address you expected to pay (from the invoice, contract or the payee's own page).",
+        },
+        token: {
+          type: 'string',
+          description: 'Optional: the token you are paying in; its quick token facts are attached.',
+        },
+      },
+      required: ['address'],
+      additionalProperties: false,
+    },
+    // Local tool: answered here, no upstream call and no payment.
+    local: true,
+  },
 ];
 
 function toolResult(text, extra = {}) {
@@ -161,6 +191,11 @@ function toolResult(text, extra = {}) {
 }
 
 async function callTool(tool, args, apiBase, fetchImpl) {
+  if (tool.local) {
+    const built = buildPayeeCheckRequest(args, DEFAULT_API_BASE);
+    if (built.error) return toolResult(built.error, { isError: true });
+    return toolResult(JSON.stringify(built, null, 2), { isError: false });
+  }
   const url = new URL(tool.route, apiBase);
   for (const key of tool.queryArgs) {
     if (args[key] !== undefined && args[key] !== null && args[key] !== '') {
