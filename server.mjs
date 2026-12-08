@@ -48,7 +48,7 @@ export const TOOLS = [
   {
     name: 'nodetrail_scan_token',
     description:
-      'Quick token scan, $0.01 per call (USDC, x402). Returns on-chain facts and a Low, Elevated or High risk signal for a token mint or contract on 62 chains. Call without paymentSignature to receive the 402 quote, pay it with your own x402 client, then call again with paymentSignature.',
+      'Quick token scan, $0.01 per call (USDC, x402). Returns on-chain facts and a Low, Elevated or High risk signal for a token mint or contract on 63 chains. Call without paymentSignature to receive the 402 quote, pay it with your own x402 client, then call again with paymentSignature.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -84,7 +84,7 @@ export const TOOLS = [
   {
     name: 'nodetrail_scan_dev',
     description:
-      'Deep scan, $0.03 per call (USDC, x402). The quick token read plus the extra checks the chain allows, on any of the 62 chains. Call without paymentSignature to receive the 402 quote, pay it with your own x402 client, then call again with paymentSignature.',
+      'Deep scan, $0.03 per call (USDC, x402). The quick token read plus the extra checks the chain allows, on any of the 63 chains. Call without paymentSignature to receive the 402 quote, pay it with your own x402 client, then call again with paymentSignature.',
     inputSchema: {
       type: 'object',
       properties: {
